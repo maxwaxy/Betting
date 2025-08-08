@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Demo Betting App</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; background: #121212; color: #eee; }
+  #loginScreen, #gameMenu, #gameScreen { max-width: 400px; margin: 40px auto; padding: 20px; background: #222; border-radius: 8px; }
+  button { background: #1e90ff; border: none; padding: 10px 20px; color: white; border-radius: 6px; cursor: pointer; margin-top: 10px; }
+  button:disabled { background: #555; cursor: not-allowed; }
+  input[type=text], input[type=number] { width: 100%; padding: 8px; border-radius: 6px; border: none; margin-top: 8px; }
+  h2 { margin-top: 0; }
+  .hidden { display: none; }
+  .credits { font-weight: bold; font-size: 1.2em; margin-bottom: 10px; }
+  .bet-section { margin-top: 15px; }
+  .result { margin-top: 15px; font-weight: bold; }
+  .card { display: inline-block; width: 50px; height: 70px; border-radius: 6px; background: white; color: black; text-align: center; line-height: 70px; margin: 2px; font-weight: bold; user-select: none; }
+  .hand { margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <h2>Welcome to Demo Betting App</h2>
+  <label for="usernameInput">Enter your username:</label>
+  <input type="text" id="usernameInput" placeholder="Your name" />
+  <button id="loginBtn" disabled>Login</button>
+</div>
+
+<div id="gameMenu" class="hidden">
+  <h2>Hello, <span id="usernameDisplay"></span>!</h2>
+  <div class="credits">Credits: <span id="creditDisplay">100</span></div>
+  <p>Select a game to play:</p>
+  <button id="btnPoker">Poker (5-card Draw)</button>
+  <button id="btnBlackjack">21 (Blackjack)</button>
+  <button id="logoutBtn" style="margin-top: 20px; background: #ff4444;">Logout</button>
+</div>
+
+<div id="gameScreen" class="hidden">
+  <h2 id="gameTitle"></h2>
+  <div class="credits">Credits: <span id="gameCreditDisplay"></span></div>
+  <div class="bet-section">
+    <label for="betAmount">Place your bet:</label>
+    <input type="number" id="betAmount" min="1" step="1" />
+    <button id="btnPlaceBet">Place Bet</button>
+  </div>
+  <div id="gameArea"></div>
+  <button id="btnBackToMenu" style="margin-top: 20px; background: #666;">Back to Menu</button>
+</div>
+
+<script>
+(() => {
+  // User data
+  let username = null;
+  let credits = 100;
+  let currentGame = null;
+  let currentBet = 0;
+
+  const loginScreen = document.getElementById('loginScreen');
+  const gameMenu = document.getElementById('gameMenu');
+  const gameScreen = document.getElementById('gameScreen');
+
+  const usernameInput = document.getElementById('usernameInput');
+  const loginBtn = document.getElementById('loginBtn');
+  const usernameDisplay = document.getElementById('usernameDisplay');
+  const creditDisplay = document.getElementById('creditDisplay');
+
+  const btnPoker = document.getElementById('btnPoker');
+  const btnBlackjack = document.getElementById('btnBlackjack');
+  const logoutBtn = document.getElementById('logoutBtn');
+
+  const gameTitle = document.getElementById('gameTitle');
+  const gameCreditDisplay = document.getElementById('gameCreditDisplay');
+  const betAmount = document.getElementById('betAmount');
+  const btnPlaceBet = document.getElementById('btnPlaceBet');
+  const gameArea = document.getElementById('gameArea');
+  const btnBackToMenu = document.getElementById('btnBackToMenu');
+
+  // Enable login button only if username input is not empty
+  usernameInput.addEventListener('input', () => {
+    loginBtn.disabled = usernameInput.value.trim() === '';
+  });
+
+  loginBtn.addEventListener('click', () => {
+    username = usernameInput.value.trim();
+    if (username === '') return;
+    credits = 100;
+    usernameDisplay.textContent = username;
+    creditDisplay.textContent = credits;
+    loginScreen.classList.add('hidden');
+    gameMenu.classList.remove('hidden');
+  });
+
+  logoutBtn.addEventListener('click', () => {
+    username = null;
+    credits = 100;
+    loginScreen.classList.remove('hidden');
+    gameMenu.classList.add('hidden');
+    gameScreen.classList.add('hidden');
+    usernameInput.value = '';
+    loginBtn.disabled = true;
+  });
+
+  btnPoker.addEventListener('click', () => {
+    currentGame = 'poker';
+    startGame();
+  });
+  btnBlackjack.addEventListener('click', () => {
+    currentGame = 'blackjack';
+    startGame();
+  });
+
+  btnBackToMenu.addEventListener('click', () => {
+    currentGame = null;
+    gameScreen.classList.add('hidden');
+    gameMenu.classList.remove('hidden');
+    gameArea.innerHTML = '';
+  });
+
+  btnPlaceBet.addEventListener('click', () => {
+    let bet = parseInt(betAmount.value);
+    if (!bet || bet < 1) {
+      alert('Enter a valid bet amount (at least 1)');
+      return;
+    }
+    if (bet > credits) {
+      alert('You don\'t have enough credits');
+      return;
+    }
+    currentBet = bet;
+    if (currentGame === 'poker') playPoker(bet);
+    else if (currentGame === 'blackjack') playBlackjack(bet);
+  });
+
+  function startGame() {
+    gameMenu.classList.add('hidden');
+    gameScreen.classList.remove('hidden');
+    gameTitle.textContent = currentGame === 'poker' ? 'Poker (5-card Draw)' : '21 (Blackjack)';
+    gameCreditDisplay.textContent = credits;
+    betAmount.value = '';
+    gameArea.innerHTML = '';
+  }
+
+  // Poker (simplified 5-card draw)
+  // For demo, just random 5 cards and check pairs/trips to determine win or lose
+
+  const SUITS = ['♠','♥','♦','♣'];
+  const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+
+  function shuffle(array) {
+    for(let i = array.length -1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+  }
+
+  function createDeck() {
+    const deck = [];
+    for(let suit of SUITS) {
+      for(let rank of RANKS) {
+        deck.push({suit, rank});
+      }
+    }
+    return deck;
+  }
+
+  function cardToString(card) {
+    return card.rank + card.suit;
+  }
+
+  function displayCards(cards) {
+    return cards.map(c => `<div class="card">${cardToString(c)}</div>`).join('');
+  }
+
+  function evaluatePokerHand(cards) {
+    // Count ranks
+    let counts = {};
+    for(let c of cards) {
+      counts[c.rank] = (counts[c.rank] || 0) + 1;
+    }
+    let pairs = 0;
+    let three = false;
+    let four = false;
+    for(let c in counts) {
+      if(counts[c] === 4) four = true;
+      else if(counts[c] === 3) three = true;
+      else if(counts[c] === 2) pairs++;
+    }
+    if(four) return {name: "Four of a Kind", multiplier: 10};
+    if(three && pairs === 1) return {name: "Full House", multiplier: 7};
+    if(three) return {name: "Three of a Kind", multiplier: 3};
+    if(pairs === 2) return {name: "Two Pair", multiplier: 2};
+    if(pairs === 1) return {name: "One Pair", multiplier: 1.5};
+    return {name: "High Card", multiplier: 0};
+  }
+
+  function playPoker(bet) {
+    gameArea.innerHTML = '';
+    let deck = createDeck();
+    shuffle(deck);
+    const hand = deck.slice(0,5);
+    const evaluation = evaluatePokerHand(hand);
+    let payout = 0;
+    let resultMsg = '';
+
+    if(evaluation.multiplier > 0) {
+      payout = bet * evaluation.multiplier;
+      credits += payout;
+      resultMsg = `You got ${evaluation.name}! You win ${payout} credits!`;
+    } else {
+      credits -= bet;
+      resultMsg = `No winning hand (${evaluation.name}). You lose ${bet} credits.`;
+    }
+
+    gameCreditDisplay.textContent = credits;
+    gameArea.innerHTML = `
+      <div class="hand">${displayCards(hand)}</div>
+      <div class="result">${resultMsg}</div>
+    `;
+
+    if(credits <= 0) {
+      alert("You're out of credits! Game over.");
+      logoutBtn.click();
+    }
+  }
+
+  // Blackjack logic simplified
+
+  function playBlackjack(bet) {
+    gameArea.innerHTML = '';
+    const deck = createDeck();
+    shuffle(deck);
+
+    let playerHand = [];
+    let dealerHand = [];
+
+    // Draw 2 cards each
+    playerHand.push(deck.pop());
+    dealerHand.push(deck.pop());
+    playerHand.push(deck.pop());
+    dealerHand.push(deck.pop());
+
+    let playerTurn = true;
+    let resultMsg = '';
+
+    function handValue(hand) {
+      let value = 0;
+      let aceCount = 0;
+      for(let c of hand) {
+        if(c.rank === 'A') aceCount++;
+        else if(['K','Q','J'].includes(c.rank)) value += 10;
+        else value += parseInt(c.rank);
+      }
+      // Count aces as 11 if it doesn't bust
+      for(let i = 0; i < aceCount; i++) {
+        if(value + 11 <= 21) value += 11;
+        else value += 1;
+      }
+      return value;
+    }
+
+    function displayHand(hand, hideSecond=false) {
+      let html = '';
+      for(let i = 0; i < hand.length; i++) {
+        if(i === 1 && hideSecond) {
+          html += `<div class="card" style="background:#444;">?</div>`;
+        } else {
+          html += `<div class="card">${cardToString(hand[i])}</div>`;
+        }
+      }
+      return html;
+    }
+
+    function endGame() {
+      const playerVal = handValue(playerHand);
+      let dealerVal = handValue(dealerHand);
+      // Dealer hits until 17+
+      while(dealerVal < 17) {
+        dealerHand.push(deck.pop());
+        dealerVal = handValue(dealerHand);
+      }
+
+      let win = false;
+      if(playerVal > 21) {
+        resultMsg = `You busted with ${playerVal}. You lose ${bet} credits.`;
+      } else if(dealerVal > 21) {
+        win = true;
+        resultMsg = `Dealer busted with ${dealerVal}. You win ${bet * 2} credits!`;
+      } else if(playerVal > dealerVal) {
+        win = true;
+        resultMsg = `You win with ${playerVal} vs dealer's ${dealerVal}. You win ${bet * 2} credits!`;
+      } else if(playerVal === dealerVal) {
+        resultMsg = `Push: ${playerVal} vs ${dealerVal}. Bet returned.`;
+      } else {
+        resultMsg = `You lose with ${playerVal} vs dealer's ${dealerVal}. You lose ${bet} credits.`;
+      }
+
+      if(win) credits += bet * 2;
+      else if(playerVal === dealerVal) credits += bet;
+      else credits -= bet;
+
+      gameCreditDisplay.textContent = credits;
+
+      gameArea.innerHTML = `
+        <div><strong>Your hand (${playerVal}):</strong></div>
+        <div class="hand">${displayHand(playerHand)}</div>
+        <div><strong>Dealer's hand (${dealerVal}):</strong></div>
+        <div class="hand">${displayHand(dealerHand)}</div>
+        <div class="result">${resultMsg}</div>
+        <button id="btnPlayAgain">Play Again</button>
+        <button id="btnBackMenu" style="margin-left: 10px; background: #666;">Back to Menu</button>
+      `;
+
+      document.getElementById('btnPlayAgain').addEventListener('click', () => {
+        gameArea.innerHTML = '';
+        betAmount.value = '';
+        btnPlaceBet.disabled = false;
+      });
+      document.getElementById('btnBackMenu').addEventListener('click', () => {
+        btnBackToMenu.click();
+      });
+
+      if(credits <= 0) {
+        alert("You're out of credits! Game over.");
+        logoutBtn.click();
+      }
+    }
+
+    function playerHit() {
+      if(!playerTurn) return;
+      playerHand.push(deck.pop());
+      const val = handValue(playerHand);
+      renderGame();
+      if(val > 21) {
+        playerTurn = false;
+        endGame();
+      }
+    }
+
+    function playerStand() {
+      if(!playerTurn) return;
+      playerTurn = false;
+      endGame();
+    }
+
+    function renderGame() {
+      const val = handValue(playerHand);
+      gameArea.innerHTML = `
+        <div><strong>Your hand (${val}):</strong></div>
+        <div class="hand">${displayHand(playerHand)}</div>
+        <div><strong>Dealer's hand:</strong></div>
+        <div class="hand">${displayHand(dealerHand, true)}</div>
+        <div>
+          <button id="btnHit">Hit</button>
+          <button id="btnStand" style="margin-left: 10px;">Stand</button>
+        </div>
+      `;
+      document.getElementById('btnHit').addEventListener('click', playerHit);
+      document.getElementById('btnStand').addEventListener('click', playerStand);
+    }
+
+    gameArea.innerHTML = '';
+    btnPlaceBet.disabled = true;
+    renderGame();
+  }
+
+})();
+</script>
+
+</body>
+</html>
